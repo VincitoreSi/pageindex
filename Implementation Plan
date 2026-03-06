@@ -1,0 +1,47 @@
+# PageIndex Rust CLI and Library
+
+This project creates a vectorless, reasoning-based RAG system in Rust, inspired by VectifyAI/PageIndex.
+
+## Proposed Changes
+
+### Dependencies
+Update `Cargo.toml` with:
+- `clap` for command-line parsing.
+- `async-openai` for LLM calls (GPT-4o or similar).
+- `tokio` for async runtime.
+- `rusqlite` for the embedded database.
+- `serde`, `serde_json` for serialization.
+- `walkdir` for directory parsing.
+- `zip` for zip file extraction.
+- `anyhow` for error handling.
+
+### Database Schema (rusqlite)
+- `documents`: id, filename, original_path
+- `nodes`: id, doc_id, parent_id, title, start_index, end_index, summary, text_content
+
+### Library Design (`src/lib.rs` and modules)
+- `src/db.rs`: Sqlite connection and schema initialization, CRUD for documents and nodes.
+- `src/ingest.rs`:
+  - Read Single MD/TXT file.
+  - Read Directory (recursive traversal with `walkdir`).
+  - Read Zip file.
+  - LLM-assisted Tree Generation: Pass text to LLM to generate TOC and summaries, or use Markdown `#` headers to build the tree.
+  - Save components to the DB.
+- `src/query.rs`:
+  - Reasoning-based retrieval: Given a query and a document tree, ask LLM which nodes to traverse.
+  - Fetch text for nodes and generate a final answer based on the context.
+- `src/llm.rs`: Helper functions integrating `async-openai`.
+
+### CLI Interface (`src/main.rs`)
+Commands using `clap`:
+- `ingest`: Takes `--file`, `--dir`, or `--zip`, processes them, and stores in `--db <path>`.
+- `query`: Takes `--query <string>` and `--db <path>`.
+
+## Verification Plan
+### Automated Tests
+- `cargo test`: Unit tests for database CRUD operations (in-memory sqlite).
+- Zip and `walkdir` ingestion testing with temporary mock files.
+
+### Manual Verification
+- Run `cargo run -- ingest --file test.md --db index.db` to ingest a sample file.
+- Run `cargo run -- query --query "What is this file about?" --db index.db` to test whether the reasoning RAG pipeline gives a correct answer.
